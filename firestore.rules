@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'segebobo2002@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role is string
+        && (data.role == 'customer' || (data.role == 'admin' && isBootstrappedAdmin()))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'defaultAddress', 'preferredZoneId', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('defaultAddress' in data) || (data.defaultAddress is string && data.defaultAddress.size() <= 300))
+        && (!('preferredZoneId' in data) || (data.preferredZoneId is string && data.preferredZoneId.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItemMap(item) {
+      return item is map
+        && item.keys().hasAll(['menuItemId', 'name', 'portionId', 'portionLabel', 'unitPrice', 'quantity'])
+        && item.keys().hasOnly(['menuItemId', 'name', 'imageUrl', 'portionId', 'portionLabel', 'unitPrice', 'quantity'])
+        && item.menuItemId is string
+        && item.menuItemId.size() >= 1
+        && item.menuItemId.size() <= 80
+        && item.name is string
+        && item.name.size() >= 1
+        && item.name.size() <= 160
+        && (!('imageUrl' in item) || (item.imageUrl is string && item.imageUrl.size() <= 500))
+        && item.portionId is string
+        && item.portionId.size() >= 1
+        && item.portionId.size() <= 80
+        && item.portionLabel is string
+        && item.portionLabel.size() >= 1
+        && item.portionLabel.size() <= 120
+        && item.unitPrice is number
+        && item.unitPrice > 0
+        && item.quantity is int
+        && item.quantity >= 1
+        && item.quantity <= 50;
+    }
+
+    function isValidOrderRecord(data) {
+      return data.keys().hasAll([
+          'userId', 'orderNumber', 'customerName', 'phone', 'email',
+          'fulfillmentType', 'deliveryZoneId', 'deliveryLocation', 'deliveryAddress',
+          'preferredDate', 'preferredTime', 'items', 'subtotal', 'deliveryFee',
+          'total', 'status', 'adminDecision', 'paymentStatus', 'paymentReference',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'orderNumber', 'customerName', 'phone', 'email',
+          'fulfillmentType', 'deliveryZoneId', 'deliveryLocation', 'deliveryAddress',
+          'preferredDate', 'preferredTime', 'instructions', 'items', 'subtotal',
+          'deliveryFee', 'total', 'status', 'adminDecision', 'paymentStatus',
+          'paymentReference', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.orderNumber is string
+        && data.orderNumber.size() >= 5
+        && data.orderNumber.size() <= 40
+        && data.orderNumber.matches('^SHC-[0-9]{4}-[0-9]{4}$')
+        && data.customerName is string
+        && data.customerName.size() >= 2
+        && data.customerName.size() <= 120
+        && data.phone is string
+        && data.phone.size() >= 7
+        && data.phone.size() <= 40
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.fulfillmentType in ['delivery', 'pickup']
+        && data.deliveryZoneId is string
+        && data.deliveryZoneId.size() >= 1
+        && data.deliveryZoneId.size() <= 64
+        && data.deliveryLocation is string
+        && data.deliveryLocation.size() >= 2
+        && data.deliveryLocation.size() <= 120
+        && data.deliveryAddress is string
+        && data.deliveryAddress.size() >= 3
+        && data.deliveryAddress.size() <= 300
+        && data.preferredDate is string
+        && data.preferredDate.size() >= 8
+        && data.preferredDate.size() <= 32
+        && data.preferredTime is string
+        && data.preferredTime.size() >= 3
+        && data.preferredTime.size() <= 64
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 500))
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 40
+        && isValidOrderItemMap(data.items[0])
+        && data.subtotal is number
+        && data.subtotal > 0
+        && data.deliveryFee is number
+        && data.deliveryFee >= 0
+        && data.total is number
+        && data.total >= data.subtotal
+        && data.status in [
+          'Order Received',
+          'Order Confirmed',
+          'Preparing Your Food',
+          'Ready for Dispatch',
+          'Out for Delivery',
+          'Delivered',
+          'Rejected'
+        ]
+        && data.adminDecision in ['pending', 'accepted', 'rejected']
+        && data.paymentStatus in ['Pending', 'Paid (Paystack)', 'Confirmed']
+        && data.paymentReference is string
+        && data.paymentReference.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'customer' || isBootstrappedAdmin());
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().role == existing().role
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'phone', 'defaultAddress', 'preferredZoneId', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if false;
+      }
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId)
+        && isSignedIn()
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(orderId)
+        && isSignedIn()
+        && isValidOrderRecord(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Order Received'
+        && incoming().adminDecision == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isValidId(orderId)
+        && isSignedIn()
+        && isValidOrderRecord(incoming())
+        && incoming().userId == existing().userId
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminDecision', 'paymentStatus', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isBootstrappedAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

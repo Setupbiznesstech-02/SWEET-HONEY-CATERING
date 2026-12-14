@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe customer profile record for SWEET AND HONEY CATERING.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact and default delivery preferences for a signed-in customer.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "defaultAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "preferredZoneId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Customer catering order persisted in Firestore for live tracking and account history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40,
+          "pattern": "^SHC-[0-9]{4}-[0-9]{4}$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "fulfillmentType": {
+          "type": "string",
+          "enum": ["delivery", "pickup"]
+        },
+        "deliveryZoneId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "deliveryLocation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "preferredDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "preferredTime": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of ordered catering items (max 40 entries)."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Order Received",
+            "Order Confirmed",
+            "Preparing Your Food",
+            "Ready for Dispatch",
+            "Out for Delivery",
+            "Delivered",
+            "Rejected"
+          ]
+        },
+        "adminDecision": {
+          "type": "string",
+          "enum": ["pending", "accepted", "rejected"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Pending", "Paid (Paystack)", "Confirmed"]
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "orderNumber",
+        "customerName",
+        "phone",
+        "email",
+        "fulfillmentType",
+        "deliveryZoneId",
+        "deliveryLocation",
+        "deliveryAddress",
+        "preferredDate",
+        "preferredTime",
+        "items",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "status",
+        "adminDecision",
+        "paymentStatus",
+        "paymentReference",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Customer public-safe profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateInfo"
+      },
+      "description": "Private PII document (info) isolated from public user profile."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/OrderRecord"
+      },
+      "description": "Customer catering orders owned by userId with status tracking."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SWEET AND HONEY CATERING",
+  "description": "Sweet Taste, Golden Moments. Luxury Nigerian & continental catering storefront with online ordering, Paystack checkout, live order tracking, and kitchen order management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
